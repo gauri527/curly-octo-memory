@@ -4,7 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Kgshankar Attendance Card</title>
- <link rel="manifest" href="./manifest.json">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="application-name" content="Kgshankar Attendance Card">
 <meta name="apple-mobile-web-app-title" content="Kgshankar Card">
 <meta name="theme-color" content="#0f172a">
@@ -549,6 +554,10 @@
     margin-bottom: 5px;
     line-height: 1.25;
   }
+  .retention-note[data-tone="ok"] { background: #e8f5ee; color: #0f5132; }
+  .retention-note[data-tone="warn"] { background: #fff4d6; color: #7a5200; }
+  .retention-note[data-tone="error"] { background: #fde8ea; color: #9b1c2c; }
+  .retention-note[data-tone="busy"] { background: #e7f0fe; color: #174ea6; }
   .save-badge {
     font-size: 10px;
     color: #198754;
@@ -743,7 +752,6 @@
     table.rep-table th { background: #2c3e50 !important; color: #fff !important; }
   }
 </style>
-  <script type="module" crossorigin src="./assets/index-Dqxb9KiB.js"></script>
 </head>
 <body>
 
@@ -934,13 +942,22 @@
     </div>
   </div>
 
+  <!-- App install (PWA) -->
+  <div class="drawer-section">
+    <div class="drawer-sec-title">📲 App Install</div>
+    <div class="retention-note" id="pwaInstallStatus" role="status">App इंस्टॉल की जाँच हो रही है…</div>
+    <div class="drawer-btn-grid">
+      <button class="d-btn bg-add d-btn-full" id="pwaInstallBtn" type="button">📲 App इंस्टॉल करें</button>
+    </div>
+  </div>
+
   <!-- 3. 3-Month Retention, Google Drive & Backup/Restore -->
   <div class="drawer-section">
     <div class="drawer-sec-title">☁️ Gmail Account & Cloud Sync</div>
     <div class="retention-note" id="cloudAccountStatus" role="status">Firebase setup जाँच रहे हैं…</div>
     <div class="drawer-btn-grid">
-      <button class="d-btn bg-gdrive d-btn-full" id="cloudSignInBtn" onclick="window.attendanceCloud?.signIn()">🔐 Gmail से लॉगिन</button>
-      <button class="d-btn bg-reset d-btn-full" id="cloudSignOutBtn" onclick="window.attendanceCloud?.signOut()" hidden>↪️ लॉग आउट</button>
+      <button class="d-btn bg-gdrive d-btn-full" id="cloudSignInBtn" type="button" onclick="window.attendanceCloud?.signIn()">🔐 Gmail से लॉगिन</button>
+      <button class="d-btn bg-reset d-btn-full" id="cloudSignOutBtn" type="button" onclick="window.attendanceCloud?.signOut()" hidden>↪️ लॉग आउट</button>
     </div>
   </div>
 
@@ -950,6 +967,7 @@
     <div class="retention-note" id="driveAutoSyncStatus" role="status">Google Drive Auto Backup तैयार हो रहा है…</div>
     <div class="drawer-btn-grid">
       <button class="d-btn bg-gdrive d-btn-full" id="driveAutoSyncBtn" type="button">☁️ Google Drive Auto Backup</button>
+      <button class="d-btn bg-reset d-btn-full" id="driveAutoSyncOffBtn" type="button" hidden>⏹️ Drive Auto Backup बंद करें</button>
       <button class="d-btn bg-backup" onclick="exportBackup()">💾 Backup</button>
       <button class="d-btn bg-restore" onclick="document.getElementById('importFile').click()">📂 Restore</button>
       <button class="d-btn bg-gdrive d-btn-full" onclick="backupToGoogleDrive()">☁️ Google Drive Backup</button>
@@ -967,7 +985,6 @@
       <a class="d-btn bg-yt" href="https://yt.openinapp.co/exl2r" target="_blank" rel="noopener noreferrer">▶️ YouTube</a>
       <a class="d-btn bg-github d-btn-full" href="https://github.com/kgshankar527/Vp-Attendance-Card-" target="_blank" rel="noopener noreferrer">💻 GitHub Repository</a>
       <a class="d-btn bg-insta" href="https://drive-auto-backup.netlify.app" target="_blank" rel="noopener noreferrer">🛸 netlify</a>
-      <a
     </div>
   </div>
 </div>
@@ -1673,5 +1690,6 @@ loadCurrentRecord();
     });
  }
 </script>
+<script type="module" src="./cloud-sync.js"></script>
 </body>
 </html>

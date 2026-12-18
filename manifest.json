@@ -1,10 +1,22 @@
 {
+  "id": "./",
   "name": "Kgshankar Attendance Card",
   "short_name": "Kgshankar Card",
+  "description": "वर्कर अटेंडेंस कार्ड और मासिक सैलरी शीट — Gmail Cloud Sync और Google Drive Auto Backup के साथ।",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
   "background_color": "#ffffff",
   "theme_color": "#0f172a",
-  "lang": "hi"
+  "lang": "hi",
+  "dir": "ltr",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "./icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
 }
