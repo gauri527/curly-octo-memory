@@ -1,9 +1,6 @@
 [build]
-  command = "npm install --no-audit --no-fund && npm run build"
-  publish = "dist"
-
-[build.environment]
-  NODE_VERSION = "24"
+  command = ""
+  publish = "."
 
 # Always serve the latest config and app shell so fixes reach phones quickly.
 [[headers]]
