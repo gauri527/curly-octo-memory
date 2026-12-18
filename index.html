@@ -1,0 +1,1675 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Kgshankar Attendance Card</title>
+ <link rel="manifest" href="./manifest.json">
+<meta name="application-name" content="Kgshankar Attendance Card">
+<meta name="apple-mobile-web-app-title" content="Kgshankar Card">
+<meta name="theme-color" content="#0f172a">
+<script src="./firebase-config.js"></script>
+<style>
+  * { box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+  html, body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background: #fff;
+    color: #222;
+    overflow: hidden;
+  }
+
+  /* Full-Screen Attendance Card Container */
+  .card {
+    width: 100%;
+    max-width: 820px;
+    height: 100dvh;
+    margin: auto;
+    background: #fff;
+    border: 1.5px solid #2c3e50;
+    padding: max(6px, env(safe-area-inset-top)) 6px max(8px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Dynamic Watermark */
+  .watermark {
+    position: absolute;
+    top: 52%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-18deg);
+    width: 220px;
+    height: 220px;
+    border-radius: 50%;
+    border: 9px solid rgba(176, 48, 96, 0.07);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 72px;
+    font-weight: 900;
+    color: rgba(176, 48, 96, 0.07);
+    letter-spacing: 2px;
+    pointer-events: none;
+    user-select: none;
+    z-index: 0;
+    text-align: center;
+    line-height: 1;
+  }
+
+  .card > *:not(.watermark):not(.drawer-backdrop):not(.side-drawer) {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Compact Top Header with 3-Dots Menu */
+  .header-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1.5px solid #b03060;
+    padding-bottom: 3px;
+    margin-bottom: 4px;
+    flex-shrink: 0;
+    gap: 6px;
+  }
+  .header-title-wrap {
+    flex: 1;
+    text-align: center;
+    min-width: 0;
+  }
+  .editable-field {
+    outline: none;
+    border: 1px dashed transparent;
+    border-radius: 3px;
+    padding: 0 3px;
+    transition: 0.2s;
+    display: inline-block;
+    max-width: 100%;
+  }
+  .editable-field:hover, .editable-field:focus {
+    border-color: #b03060;
+    background: #fff8fa;
+  }
+  .editable-field:empty:before {
+    content: attr(data-placeholder);
+    color: #999;
+    font-weight: normal;
+    font-style: italic;
+  }
+
+  h1.company-name {
+    color: #b03060;
+    margin: 0;
+    font-size: 16px;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .addr {
+    font-size: 10px;
+    color: #555;
+    margin-top: 1px;
+    line-height: 1.1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .menu-dots-btn {
+    background: #f1f3f5;
+    color: #2c3e50;
+    border: 1px solid #ced4da;
+    border-radius: 6px;
+    width: 32px;
+    height: 30px;
+    font-size: 18px;
+    font-weight: bold;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .menu-dots-btn:active {
+    background: #dee2e6;
+  }
+
+  /* Main Screen Worker Switch Arrows Bar */
+  .main-arrow-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 4px;
+    flex-shrink: 0;
+  }
+  .nav-arrow-btn {
+    background: #2c3e50;
+    color: #fff;
+    border: none;
+    border-radius: 5px;
+    padding: 3px 10px;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    line-height: 1.1;
+  }
+  .nav-arrow-btn:active {
+    background: #1a252f;
+  }
+  .main-worker-pill {
+    flex: 1;
+    text-align: center;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #2c3e50;
+    background: #f8f9fa;
+    border: 1px solid #ced4da;
+    border-radius: 5px;
+    padding: 2px 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Individual View Flex Layout so 1-31 fits without scrolling */
+  #individualView {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* Compact Worker Info Grid */
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border: 1px solid #444;
+    background: rgba(252, 248, 250, 0.92);
+    margin-bottom: 4px;
+    font-size: 10px;
+    flex-shrink: 0;
+  }
+  .info-item {
+    padding: 2px 5px;
+    border-bottom: 1px solid #ccc;
+    border-right: 1px solid #ccc;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px;
+    overflow: hidden;
+  }
+  .info-item:nth-child(2n) { border-right: none; }
+  .info-item:nth-last-child(-n+2) { border-bottom: none; }
+  .info-label {
+    font-weight: 600;
+    color: #555;
+    white-space: nowrap;
+    font-size: 9.5px;
+  }
+  .info-val {
+    font-weight: 700;
+    color: #111;
+    text-align: right;
+    font-size: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 68%;
+  }
+
+  /* Full-Screen 1-31 Table (No Vertical/Horizontal Scroll on Screen) */
+  .table-wrapper {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid #444;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    background: transparent;
+  }
+  table.att-table {
+    width: 100%;
+    height: max-content;
+    min-height: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    background: transparent;
+  }
+  table.att-table th, table.att-table td {
+    border: 1px solid #aaa;
+    padding: 2px 3px;
+    text-align: center;
+    font-size: 11.5px;
+    line-height: 1.15;
+    min-height: 24px;
+  }
+  table.att-table thead th {
+    background: #2c3e50;
+    color: #fff;
+    padding: 3px 2px;
+    font-size: 10px;
+    height: 20px;
+  }
+  table.att-table tbody td:first-child {
+    background: rgba(241, 243, 245, 0.92);
+    font-weight: bold;
+    font-size: 10px;
+  }
+  table.att-table tbody tr:nth-child(even) td:not(:first-child) {
+    background: rgba(250, 250, 250, 0.65);
+  }
+  table.att-table tbody tr:nth-child(odd) td:not(:first-child) {
+    background: rgba(255, 255, 255, 0.65);
+  }
+
+  select.st {
+    width: 100%;
+    height: 100%;
+    border: none;
+    font-weight: bold;
+    min-height: 26px;
+    font-size: 12px;
+    text-align: center;
+    text-align-last: center;
+    outline: none;
+    background: transparent;
+    cursor: pointer;
+    padding: 1px;
+    margin: 0;
+  }
+  input.num-input {
+    width: 100%;
+    height: 100%;
+    border: none;
+    text-align: center;
+    min-height: 26px;
+    font-size: 12px;
+    outline: none;
+    background: transparent;
+    padding: 1px;
+    margin: 0;
+  }
+  input.num-input:focus {
+    background: #eef6ff;
+  }
+
+  /* Compact Calculation & Salary Summary Section */
+  .summary-section {
+    margin-top: 4px;
+    flex-shrink: 0;
+  }
+  .summary-section.hidden {
+    display: none !important;
+  }
+  .total-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border: 1px solid #444;
+    background: rgba(248, 249, 250, 0.94);
+    text-align: center;
+  }
+  .total-box {
+    padding: 2px 1px;
+    border-right: 1px solid #ccc;
+    font-size: 9px;
+    font-weight: 600;
+    color: #444;
+    line-height: 1.1;
+  }
+  .total-box:last-child { border-right: none; }
+  .total-box span {
+    display: block;
+    font-size: 11px;
+    font-weight: bold;
+    margin-top: 1px;
+  }
+  .calc-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border: 1px solid #444;
+    border-top: none;
+    background: rgba(255, 248, 250, 0.95);
+    text-align: center;
+  }
+  .calc-box {
+    padding: 2px 1px;
+    border-right: 1px solid #ccc;
+    font-size: 9px;
+    font-weight: 600;
+    color: #333;
+    line-height: 1.1;
+  }
+  .calc-box:last-child { border-right: none; }
+  .calc-box span {
+    display: block;
+    font-size: 11px;
+    font-weight: bold;
+    margin-top: 1px;
+  }
+
+  .green { color: #177a2e; }
+  .red { color: #c00; }
+  .gold { color: #8a6d00; }
+  .blue { color: #1a3a5a; }
+  .purple { color: #b03060; }
+
+  /* Compact Signatures */
+  .sign-row {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 4px;
+    padding: 0 4px;
+    font-size: 10px;
+    font-weight: 600;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .sign-block {
+    text-align: center;
+    flex: 1;
+    max-width: 46%;
+  }
+  .sign-val {
+    min-height: 14px;
+    border-bottom: 1px solid #333;
+    padding: 0 4px;
+    margin-bottom: 1px;
+    font-family: 'Georgia', serif;
+    font-style: italic;
+    font-size: 11px;
+    color: #1a3a5a;
+    outline: none;
+  }
+  .sign-val:empty:before {
+    content: attr(data-placeholder);
+    color: #aaa;
+    font-size: 9.5px;
+    font-style: italic;
+  }
+  .sign-label {
+    font-size: 9.5px;
+    color: #444;
+  }
+
+  /* ==================== HALF-SCREEN SIDE DRAWER (LEFT SIDE) ==================== */
+  .drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    z-index: 998;
+    display: none;
+  }
+  .drawer-backdrop.open {
+    display: block;
+  }
+  .side-drawer {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 55vw;
+    min-width: 245px;
+    max-width: 340px;
+    height: 100dvh;
+    background: #fff;
+    border-right: 2px solid #2c3e50;
+    box-shadow: 4px 0 16px rgba(0,0,0,0.22);
+    z-index: 999;
+    transform: translateX(-105%);
+    transition: transform 0.25s ease;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 10px;
+  }
+  .side-drawer.open {
+    transform: translateX(0);
+  }
+  .drawer-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1.5px solid #b03060;
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+  }
+  .drawer-title {
+    font-size: 13.5px;
+    font-weight: bold;
+    color: #2c3e50;
+  }
+  .drawer-close {
+    background: #dc3545;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    padding: 3px 8px;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  .drawer-section {
+    background: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    padding: 7px;
+    margin-bottom: 8px;
+  }
+  .drawer-sec-title {
+    font-size: 11px;
+    font-weight: bold;
+    color: #b03060;
+    margin-bottom: 5px;
+    text-transform: uppercase;
+  }
+  .drawer-field {
+    margin-bottom: 6px;
+  }
+  .drawer-field:last-child {
+    margin-bottom: 0;
+  }
+  .drawer-field label {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #495057;
+    margin-bottom: 2px;
+  }
+  .drawer-field select, .drawer-field input {
+    width: 100%;
+    padding: 5px 6px;
+    border: 1px solid #ced4da;
+    border-radius: 4px;
+    font-size: 12px;
+    background: #fff;
+  }
+  .drawer-row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .drawer-btn-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .d-btn {
+    padding: 6px 6px;
+    border: none;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    color: #fff;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+  }
+  .d-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .d-btn[hidden] { display: none; }
+  .d-btn-full {
+    grid-column: span 2;
+  }
+  .bg-add { background: #198754; }
+  .bg-edit { background: #0d6efd; }
+  .bg-del { background: #dc3545; }
+  .bg-pdf { background: #b03060; }
+  .bg-calc { background: #2c3e50; }
+  .bg-rep { background: #198754; }
+  .bg-hide { background: #6f42c1; }
+  .bg-backup { background: #0f5132; }
+  .bg-restore { background: #084298; }
+  .bg-reset { background: #fd7e14; }
+  .bg-gdrive { background: #1a73e8; }
+  .bg-wa { background: #25d366; color: #0b2e13; }
+  .bg-github { background: #24292f; }
+  .bg-insta { background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888); }
+  .bg-yt { background: #ff0000; }
+
+  .retention-note {
+    font-size: 10px;
+    color: #495057;
+    background: #eef2f6;
+    border-radius: 4px;
+    padding: 4px 6px;
+    margin-bottom: 5px;
+    line-height: 1.25;
+  }
+  .save-badge {
+    font-size: 10px;
+    color: #198754;
+    font-weight: 600;
+    text-align: center;
+    margin-top: 4px;
+  }
+
+  /* Hidden Section Mode (Hides Info Grid & Calculation on Main Card) */
+  .hide-details-mode .info-grid,
+  .hide-details-mode .summary-section {
+    display: none !important;
+  }
+
+  /* All Workers Monthly Salary Sheet View */
+  .report-section {
+    display: none;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .report-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    background: #f8f9fa;
+    padding: 6px 8px;
+    border: 1px solid #dee2e6;
+    border-radius: 5px;
+    margin-bottom: 6px;
+  }
+  .report-title {
+    font-size: 12.5px;
+    font-weight: bold;
+    color: #2c3e50;
+  }
+  .report-table-wrap {
+    overflow-x: auto;
+    border: 1px solid #333;
+  }
+  table.rep-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 560px;
+    font-size: 11px;
+  }
+  table.rep-table th, table.rep-table td {
+    border: 1px solid #888;
+    padding: 4px 3px;
+    text-align: center;
+  }
+  table.rep-table th {
+    background: #2c3e50;
+    color: #fff;
+    font-weight: 600;
+  }
+  table.rep-table td.text-left {
+    text-align: left;
+    font-weight: 600;
+  }
+  table.rep-table tfoot td {
+    background: #fff8fa;
+    font-weight: bold;
+    border-top: 2px solid #333;
+    font-size: 11.5px;
+  }
+
+  /* ==================== MOBILE PHONE OPTIMIZATION ==================== */
+  button, select, input, a.d-btn {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  button, .d-btn {
+    min-height: 34px;
+  }
+  .menu-dots-btn { width: 40px; height: 38px; }
+  .nav-arrow-btn { min-width: 42px; min-height: 36px; font-size: 14px; }
+  .main-worker-pill { font-size: 11.5px; padding: 5px 6px; }
+  .info-item { min-height: 28px; padding: 4px 6px; }
+  .info-label { font-size: 10.5px; }
+  .info-val { font-size: 11px; }
+  .total-box, .calc-box { padding: 4px 2px; font-size: 9.5px; }
+  .total-box span, .calc-box span { font-size: 12px; }
+  .drawer-close, .d-btn { min-height: 38px; font-size: 12px; }
+  .drawer-field select, .drawer-field input { min-height: 40px; font-size: 14px; }
+  .side-drawer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+
+  .cloud-conflict-dialog {
+    width: min(94vw, 680px);
+    max-height: 85dvh;
+    padding: 20px;
+    border: 0;
+    border-radius: 12px;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.3);
+    color: #222;
+  }
+  .cloud-conflict-dialog::backdrop { background: rgba(15, 23, 42, 0.6); }
+  .cloud-conflict-dialog h2 { margin: 0 0 8px; color: #b03060; font-size: 19px; }
+  .cloud-conflict-count { margin: 0 0 14px; font-size: 14px; }
+  .cloud-conflict-list { max-height: 58dvh; overflow-y: auto; }
+  .cloud-conflict-item { padding: 12px 0; border-top: 1px solid #ddd; }
+  .cloud-conflict-item strong { display: block; margin-bottom: 6px; overflow-wrap: anywhere; }
+  .cloud-conflict-option { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; font-size: 14px; }
+  .cloud-conflict-option input { margin-top: 3px; flex: 0 0 auto; }
+  .cloud-conflict-option span { overflow-wrap: anywhere; white-space: pre-wrap; }
+  .cloud-conflict-apply {
+    width: 100%;
+    margin-top: 12px;
+    padding: 11px;
+    border: 0;
+    border-radius: 7px;
+    background: #b03060;
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  @media (max-width: 380px) {
+    .card { padding-left: 4px; padding-right: 4px; }
+    h1.company-name { font-size: 14px; }
+    .addr { font-size: 9px; }
+    table.att-table th, table.att-table td { font-size: 10.5px; padding-left: 1px; padding-right: 1px; }
+    table.att-table thead th { font-size: 9.5px; }
+    select.st, input.num-input { font-size: 11px; }
+    .total-box, .calc-box { font-size: 8.5px; }
+    .total-box span, .calc-box span { font-size: 11px; }
+  }
+  @media (max-height: 620px) {
+    .table-wrapper { min-height: 150px; }
+    .info-item { min-height: 24px; }
+    .sign-row { margin-top: 2px; }
+  }
+
+  /* Single Page A4 Print Optimization */
+  @page {
+    size: A4 portrait;
+    margin: 7mm;
+  }
+  @media print {
+    html, body {
+      height: auto;
+      overflow: visible;
+      background: #fff;
+      padding: 0;
+      margin: 0;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .card {
+      height: auto;
+      border: 1.5px solid #000;
+      box-shadow: none;
+      max-width: 100%;
+      width: 100%;
+      padding: 8px 10px;
+      display: block;
+    }
+    .menu-dots-btn, .main-arrow-bar, .drawer-backdrop, .side-drawer, .no-print { display: none !important; }
+    .editable-field, .sign-val { border-color: transparent !important; background: transparent !important; }
+    .editable-field:empty:before, .sign-val:empty:before { content: ""; }
+    .header-box { display: block; text-align: center; padding-bottom: 4px; margin-bottom: 6px; }
+    h1.company-name { font-size: 19px; }
+    .addr { font-size: 11px; margin-top: 1px; }
+    .info-grid { margin-bottom: 6px; font-size: 11px; }
+    .info-item { padding: 3px 8px; }
+    .info-label, .info-val { font-size: 11px; max-width: none; }
+    .table-wrapper { display: block; border: 1px solid #000; overflow: visible; }
+    table.att-table { height: auto; }
+    table.att-table th, table.att-table td {
+      padding: 2px 4px;
+      font-size: 11px;
+      line-height: 1.15;
+      border: 1px solid #555;
+      height: auto;
+    }
+    table.att-table thead th {
+      padding: 4px 4px;
+      background: #2c3e50 !important;
+      color: #fff !important;
+    }
+    select.st { appearance: none; -webkit-appearance: none; font-size: 11.5px; }
+    input.num-input { font-size: 11px; }
+    .summary-section { margin-top: 6px; }
+    .total-box, .calc-box { padding: 3px 4px; font-size: 10.5px; }
+    .total-box span, .calc-box span { font-size: 13.5px; margin-top: 1px; }
+    .sign-row { margin-top: 16px; font-size: 11.5px; }
+    .sign-val { min-height: 18px; font-size: 13px; }
+    table.rep-table { min-width: 100%; font-size: 11px; }
+    table.rep-table th { background: #2c3e50 !important; color: #fff !important; }
+  }
+</style>
+  <script type="module" crossorigin src="./assets/index-Dqxb9KiB.js"></script>
+</head>
+<body>
+
+<div class="card" id="mainCard">
+  <!-- Dynamic Watermark Logo -->
+  <div class="watermark" id="watermarkLogo">LOGO</div>
+
+  <!-- Compact Header with 3-Dots Button -->
+  <div class="header-box">
+    <div style="width: 32px;"></div>
+    <div class="header-title-wrap">
+      <h1 class="company-name editable-field" id="companyName" contenteditable="true" data-placeholder="कंपनी का नाम लिखें" oninput="updateCompany()"></h1>
+      <div class="addr editable-field" id="companyAddr" contenteditable="true" data-placeholder="कंपनी का पता लिखें" oninput="saveCompany()"></div>
+    </div>
+    <button class="menu-dots-btn" onclick="openDrawer()" title="Menu & Settings">⋮</button>
+  </div>
+
+  <!-- Main Screen Worker Switch Arrows -->
+  <div class="main-arrow-bar" id="mainArrowBar">
+    <button class="nav-arrow-btn" onclick="stepWorker(-1)" title="Previous Worker">◀</button>
+    <div class="main-worker-pill" id="quickWorkerLabel">Worker 1</div>
+    <button class="nav-arrow-btn" onclick="stepWorker(1)" title="Next Worker">▶</button>
+  </div>
+
+  <!-- VIEW 1: FULL-SCREEN INDIVIDUAL WORKER CARD -->
+  <div id="individualView">
+    <!-- Compact Worker Info Box -->
+    <div class="info-grid">
+      <div class="info-item">
+        <span class="info-label">Name:</span>
+        <span class="info-val" id="dispName">-</span>
+      </div>
+      <div class="info-item">
+        <span class="info-label">ID:</span>
+        <span class="info-val" id="dispCard">-</span>
+      </div>
+      <div class="info-item">
+        <span class="info-label">Address:</span>
+        <span class="info-val" id="dispAddr">-</span>
+      </div>
+      <div class="info-item">
+        <span class="info-label">Month:</span>
+        <span class="info-val" id="dispMonth">-</span>
+      </div>
+    </div>
+
+    <!-- Full-Screen 1-31 Table (All Dates Visible Without Scrolling) -->
+    <div class="table-wrapper">
+      <table class="att-table">
+        <thead>
+          <tr>
+            <th style="width: 12%;">Date</th>
+            <th style="width: 21%;">P / A</th>
+            <th style="width: 20%;">All Time</th>
+            <th style="width: 24%;">उपादेयता (₹)</th>
+            <th style="width: 23%;">Sign</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+
+    <!-- Compact Calculation & Salary Summary Section -->
+    <div class="summary-section" id="calcSection">
+      <div class="total-grid">
+        <div class="total-box">Present (P)<span class="green" id="tP">0</span></div>
+        <div class="total-box">Half (½)<span class="gold" id="tH">0</span></div>
+        <div class="total-box">Absent (A)<span class="red" id="tA">0</span></div>
+        <div class="total-box">All Time<span class="blue" id="tT">0</span></div>
+      </div>
+      <div class="calc-grid">
+        <div class="calc-box">Eff. Days<span id="tEff">0</span></div>
+        <div class="calc-box">Gross Pay<span class="blue" id="tGross">₹0</span></div>
+        <div class="calc-box">उपादेयता (-)<span class="red" id="tUpad">₹0</span></div>
+        <div class="calc-box">Net Salary<span class="purple" id="tSalary">₹0</span></div>
+      </div>
+    </div>
+
+    <!-- Compact Editable Signatures -->
+    <div class="sign-row">
+      <div class="sign-block">
+        <div class="sign-val" id="workerSign" contenteditable="true" data-placeholder="Sign" oninput="saveCurrentRecord()"></div>
+        <div class="sign-label editable-field" id="workerSignLabel" contenteditable="true" oninput="saveCompany()">Worker Signature</div>
+      </div>
+      <div class="sign-block">
+        <div class="sign-val" id="authSign" contenteditable="true" data-placeholder="Sign" oninput="saveCompany()"></div>
+        <div class="sign-label editable-field" id="authSignLabel" contenteditable="true" oninput="saveCompany()">Authorized Signature</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VIEW 2: ALL WORKERS MONTHLY SALARY SHEET -->
+  <div id="reportView" class="report-section">
+    <div class="report-header">
+      <div>
+        <div class="report-title">📊 सभी वर्कर्स की मासिक सैलरी शीट</div>
+        <div style="font-size: 11px; color: #555;">महीना: <strong id="repMonthTitle">-</strong></div>
+      </div>
+      <div class="no-print" style="display: flex; gap: 5px; align-items: center;">
+        <input type="month" id="repMonthPicker" onchange="changeReportMonth()" style="padding: 4px; border: 1px solid #ccc; border-radius: 4px; font-size: 11px;">
+        <button class="d-btn bg-pdf" style="padding: 5px 8px;" onclick="window.print()">🖨️ PDF</button>
+        <button class="d-btn bg-calc" style="padding: 5px 8px;" onclick="closeMonthlyReport()">⬅️ Back</button>
+      </div>
+    </div>
+
+    <div class="report-table-wrap">
+      <table class="rep-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Worker Name</th>
+            <th>ID</th>
+            <th>Rate</th>
+            <th>P</th>
+            <th>½</th>
+            <th>A</th>
+            <th>Eff.</th>
+            <th>OT</th>
+            <th>Gross</th>
+            <th>उपादेयता</th>
+            <th>Net Salary</th>
+            <th>Sign</th>
+          </tr>
+        </thead>
+        <tbody id="reportRows"></tbody>
+        <tfoot id="reportFooter"></tfoot>
+      </table>
+    </div>
+
+    <div class="sign-row" style="margin-top: 16px;">
+      <div class="sign-block">
+        <div class="sign-val" contenteditable="true" data-placeholder="Sign"></div>
+        <div class="sign-label">Prepared By</div>
+      </div>
+      <div class="sign-block">
+        <div class="sign-val" id="repAuthSign" contenteditable="true" data-placeholder="Sign"></div>
+        <div class="sign-label">Authorized Signature</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- HALF-SCREEN SIDE DRAWER (LEFT SIDE) & BACKDROP -->
+<div class="drawer-backdrop" id="drawerBackdrop" onclick="closeDrawer()"></div>
+<div class="side-drawer" id="sideDrawer">
+  <div class="drawer-header">
+    <span class="drawer-title">⚙️ Menu & Settings</span>
+    <button class="drawer-close" onclick="closeDrawer()">✕</button>
+  </div>
+
+  <!-- 1. Worker & Rate Controls -->
+  <div class="drawer-section">
+    <div class="drawer-sec-title">👷 Worker & Month</div>
+    <div class="drawer-field">
+      <label>Select Worker (वर्कर चुनें)</label>
+      <select id="workerSelect" onchange="switchWorker()"></select>
+    </div>
+    <div class="drawer-btn-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 6px;">
+      <button class="d-btn bg-add" onclick="addWorker()">+ Add</button>
+      <button class="d-btn bg-edit" onclick="editWorker()">Edit</button>
+      <button class="d-btn bg-del" onclick="deleteWorker()">Del</button>
+    </div>
+    <div class="drawer-field">
+      <label>Month (महीना)</label>
+      <input type="month" id="monthInput" onchange="switchMonth()">
+    </div>
+    <div class="drawer-row-2">
+      <div class="drawer-field">
+        <label>Rate / Day (₹)</label>
+        <input type="number" id="rateInput" placeholder="0" oninput="calc()">
+      </div>
+      <div class="drawer-field">
+        <label>OT Rate / Hr (₹)</label>
+        <input type="number" id="otRateInput" placeholder="Auto (÷8)" oninput="calc()">
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Main Actions (Hide Section, PDF, Calculation, Report, WhatsApp) -->
+  <div class="drawer-section">
+    <div class="drawer-sec-title">📋 Card Controls</div>
+    <div class="drawer-btn-grid">
+      <button class="d-btn bg-hide" id="toggleHideSecBtn" onclick="toggleHideSection()">🙈 Hide Section</button>
+      <button class="d-btn bg-calc" id="toggleCalcBtn" onclick="toggleCalc()">👁️ Hide Calc</button>
+      <button class="d-btn bg-pdf" onclick="closeDrawer(); setTimeout(()=>window.print(), 200);">🖨️ Print / PDF</button>
+      <button class="d-btn bg-rep" onclick="closeDrawer(); openMonthlyReport();">📊 All Report</button>
+      <button class="d-btn bg-wa d-btn-full" onclick="shareSummaryWhatsApp()">💬 WhatsApp Summary</button>
+    </div>
+  </div>
+
+  <!-- 3. 3-Month Retention, Google Drive & Backup/Restore -->
+  <div class="drawer-section">
+    <div class="drawer-sec-title">☁️ Gmail Account & Cloud Sync</div>
+    <div class="retention-note" id="cloudAccountStatus" role="status">Firebase setup जाँच रहे हैं…</div>
+    <div class="drawer-btn-grid">
+      <button class="d-btn bg-gdrive d-btn-full" id="cloudSignInBtn" onclick="window.attendanceCloud?.signIn()">🔐 Gmail से लॉगिन</button>
+      <button class="d-btn bg-reset d-btn-full" id="cloudSignOutBtn" onclick="window.attendanceCloud?.signOut()" hidden>↪️ लॉग आउट</button>
+    </div>
+  </div>
+
+  <div class="drawer-section">
+    <div class="drawer-sec-title">💾 3-Month Data & Drive</div>
+    <div class="retention-note" id="retentionStatus">3 महीने का डेटा सुरक्षित रखा जाता है।</div>
+    <div class="retention-note" id="driveAutoSyncStatus" role="status">Google Drive Auto Backup तैयार हो रहा है…</div>
+    <div class="drawer-btn-grid">
+      <button class="d-btn bg-gdrive d-btn-full" id="driveAutoSyncBtn" type="button">☁️ Google Drive Auto Backup</button>
+      <button class="d-btn bg-backup" onclick="exportBackup()">💾 Backup</button>
+      <button class="d-btn bg-restore" onclick="document.getElementById('importFile').click()">📂 Restore</button>
+      <button class="d-btn bg-gdrive d-btn-full" onclick="backupToGoogleDrive()">☁️ Google Drive Backup</button>
+      <button class="d-btn bg-reset d-btn-full" onclick="resetCurrentMonth()">🔄 Reset Month Data</button>
+      <input type="file" id="importFile" accept=".json" style="display:none" onchange="importBackup(event)">
+    </div>
+    <div class="save-badge" id="saveStatus">✓ Auto-saved</div>
+  </div>
+
+  <!-- 4. Social & GitHub Links -->
+  <div class="drawer-section">
+    <div class="drawer-sec-title">🔗 Links & Channels</div>
+    <div class="drawer-btn-grid">
+      <a class="d-btn bg-insta" href="https://Kgshanker.page.link/1Crm" target="_blank" rel="noopener noreferrer">📸 Instagram</a>
+      <a class="d-btn bg-yt" href="https://yt.openinapp.co/exl2r" target="_blank" rel="noopener noreferrer">▶️ YouTube</a>
+      <a class="d-btn bg-github d-btn-full" href="https://github.com/kgshankar527/Vp-Attendance-Card-" target="_blank" rel="noopener noreferrer">💻 GitHub Repository</a>
+    </div>
+  </div>
+</div>
+
+<dialog class="cloud-conflict-dialog" id="cloudConflictDialog" aria-labelledby="cloudConflictTitle">
+  <h2 id="cloudConflictTitle">☁️ डेटा में टकराव</h2>
+  <p class="cloud-conflict-count" id="cloudConflictCount"></p>
+  <div class="cloud-conflict-list" id="cloudConflictList"></div>
+  <button class="cloud-conflict-apply" id="cloudConflictApplyBtn" type="button">चुने हुए बदलाव लागू करें</button>
+</dialog>
+
+<script src="./app-state.js"></script>
+<script>
+const STORAGE_KEY = 'vp_attendance_v5';
+const { isValidAttendanceState, pruneOldRecords } = globalThis.AttendanceAppState;
+
+function updateRetentionBanner(pruned = 0) {
+  const el = document.getElementById('retentionStatus');
+  if (!el) return;
+  const activeCount = Object.keys(appState.records || {}).length;
+  el.innerText = pruned > 0
+    ? `3 महीने का डेटा सुरक्षित (पुराने ${pruned} रिकॉर्ड हटाए गए, सक्रिय: ${activeCount})।`
+    : `3 महीने का डेटा सुरक्षित रखा जाता है (सक्रिय रिकॉर्ड: ${activeCount})।`;
+}
+
+function createDefaultState() {
+  return {
+    company: {
+      name: '',
+      addr: '',
+      authSign: '',
+      workerSignLabel: 'Worker Signature',
+      authSignLabel: 'Authorized Signature'
+    },
+    workers: [
+      { id: 'w1', name: '', card: '', address: '' }
+    ],
+    selectedWorkerId: 'w1',
+    selectedMonth: new Date().toISOString().slice(0, 7),
+    sectionHidden: false,
+    calcHidden: false,
+    records: {}
+  };
+}
+
+let appState = createDefaultState();
+
+function loadState() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  let pruned = 0;
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (!isValidAttendanceState(parsed)) {
+        throw new Error('Saved attendance data has an invalid format.');
+      }
+      appState = { ...appState, ...parsed };
+      if (!appState.company) {
+        appState.company = { name: '', addr: '', authSign: '', workerSignLabel: 'Worker Signature', authSignLabel: 'Authorized Signature' };
+      }
+      if (!appState.workers || appState.workers.length === 0) {
+        appState.workers = [{ id: 'w1', name: '', card: '', address: '' }];
+        appState.selectedWorkerId = 'w1';
+      }
+      pruned = pruneOldRecords(appState);
+    } catch (e) {
+      console.error('Error loading saved data', e);
+    }
+  }
+  updateRetentionBanner(pruned);
+}
+
+function persistState({ skipCloudSync = false } = {}) {
+  const pruned = pruneOldRecords(appState);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+  updateRetentionBanner(pruned);
+  const badge = document.getElementById('saveStatus');
+  if (badge) {
+    const now = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    badge.innerText = `✓ Auto-saved (${now})`;
+  }
+  if (!skipCloudSync) {
+    window.dispatchEvent(new CustomEvent('attendance-state-changed', {
+      detail: JSON.parse(JSON.stringify(appState))
+    }));
+  }
+}
+
+window.getAttendanceState = () => JSON.parse(JSON.stringify(appState));
+window.addEventListener('attendance-cloud-restore', (event) => {
+  const incoming = event.detail;
+  if (incoming && JSON.stringify(incoming) === JSON.stringify(appState)) return;
+  appState = incoming && Array.isArray(incoming.workers)
+    ? { ...createDefaultState(), ...incoming }
+    : createDefaultState();
+  if (!appState.company) appState.company = createDefaultState().company;
+  if (!appState.workers.length) {
+    appState.workers = createDefaultState().workers;
+    appState.selectedWorkerId = 'w1';
+  }
+  pruneOldRecords(appState);
+  persistState({ skipCloudSync: true });
+  renderCompany();
+  renderWorkerDropdown();
+  applyHideSectionVisibility();
+  applyCalcVisibility();
+  loadCurrentRecord();
+  if (document.getElementById('reportView').style.display === 'flex') {
+    renderMonthlyReport(appState.selectedMonth);
+  }
+});
+
+/* ==================== MAIN SCREEN WORKER ARROWS ==================== */
+function updateQuickWorkerLabel() {
+  const pill = document.getElementById('quickWorkerLabel');
+  if (!pill) return;
+  const idx = appState.workers.findIndex(w => w.id === appState.selectedWorkerId);
+  const w = idx >= 0 ? appState.workers[idx] : appState.workers[0];
+  const pos = idx >= 0 ? `${idx + 1}/${appState.workers.length}` : `1/1`;
+  const wName = w && w.name ? w.name : `Worker ${(idx >= 0 ? idx : 0) + 1}`;
+  const wCard = w && w.card ? ` • ID:${w.card}` : '';
+  pill.innerText = `${pos} — ${wName}${wCard}`;
+}
+
+function stepWorker(delta) {
+  if (!appState.workers || appState.workers.length <= 1) return;
+  const curIdx = appState.workers.findIndex(w => w.id === appState.selectedWorkerId);
+  const startIdx = curIdx >= 0 ? curIdx : 0;
+  const nextIdx = (startIdx + delta + appState.workers.length) % appState.workers.length;
+  appState.selectedWorkerId = appState.workers[nextIdx].id;
+  renderWorkerDropdown();
+  loadCurrentRecord();
+  persistState();
+}
+
+/* ==================== SIDE DRAWER ==================== */
+function openDrawer() {
+  document.getElementById('sideDrawer').classList.add('open');
+  document.getElementById('drawerBackdrop').classList.add('open');
+}
+
+function closeDrawer() {
+  document.getElementById('sideDrawer').classList.remove('open');
+  document.getElementById('drawerBackdrop').classList.remove('open');
+}
+
+/* ==================== HIDE SECTION & CALC TOGGLES ==================== */
+function toggleHideSection() {
+  appState.sectionHidden = !appState.sectionHidden;
+  applyHideSectionVisibility();
+  persistState();
+}
+
+function applyHideSectionVisibility() {
+  const card = document.getElementById('mainCard');
+  const btn = document.getElementById('toggleHideSecBtn');
+  if (appState.sectionHidden) {
+    card.classList.add('hide-details-mode');
+    btn.innerText = '👁️ Show Section';
+  } else {
+    card.classList.remove('hide-details-mode');
+    btn.innerText = '🙈 Hide Section';
+  }
+}
+
+function toggleCalc() {
+  appState.calcHidden = !appState.calcHidden;
+  applyCalcVisibility();
+  persistState();
+}
+
+function applyCalcVisibility() {
+  const sec = document.getElementById('calcSection');
+  const btn = document.getElementById('toggleCalcBtn');
+  if (appState.calcHidden) {
+    sec.classList.add('hidden');
+    btn.innerText = '👁️ Show Calc';
+  } else {
+    sec.classList.remove('hidden');
+    btn.innerText = '👁️ Hide Calc';
+  }
+}
+
+/* ==================== BACKUP, GOOGLE DRIVE & RESTORE ==================== */
+function buildBackupFile() {
+  persistState();
+  const dataStr = JSON.stringify(appState, null, 2);
+  const blob = new Blob([dataStr], { type: 'application/json' });
+  const compSlug = (appState.company.name || 'Attendance').trim().replace(/\s+/g, '_');
+  const dateStr = new Date().toISOString().slice(0, 10);
+  const fileName = `${compSlug}_3M_Backup_${dateStr}.json`;
+  return { blob, fileName };
+}
+
+function triggerBlobDownload(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function exportBackup() {
+  const { blob, fileName } = buildBackupFile();
+  triggerBlobDownload(blob, fileName);
+}
+
+function backupToGoogleDrive() {
+  const { blob, fileName } = buildBackupFile();
+  if (navigator.share && navigator.canShare) {
+    const fileObj = new File([blob], fileName, { type: 'application/json' });
+    if (navigator.canShare({ files: [fileObj] })) {
+      navigator.share({
+        title: fileName,
+        text: 'Google Drive Backup File (3 Months Attendance Data)',
+        files: [fileObj]
+      }).catch(() => {
+        triggerBlobDownload(blob, fileName);
+        window.open('https://drive.google.com/drive/my-drive', '_blank', 'noopener,noreferrer');
+      });
+      return;
+    }
+  }
+  triggerBlobDownload(blob, fileName);
+  alert(`बैकअप फ़ाइल (${fileName}) डाउनलोड हो गई है। अब खुल रहे Google Drive में इसे अपलोड करें।`);
+  window.open('https://drive.google.com/drive/my-drive', '_blank', 'noopener,noreferrer');
+}
+
+function importBackup(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const imported = JSON.parse(e.target.result);
+      if (isValidAttendanceState(imported)) {
+        if (confirm('क्या आप इस बैकअप फ़ाइल का डेटा लोड करना चाहते हैं? इससे वर्तमान डेटा अपडेट हो जाएगा।')) {
+          appState = { ...createDefaultState(), ...imported };
+          pruneOldRecords(appState);
+          persistState();
+          renderCompany();
+          renderWorkerDropdown();
+          applyHideSectionVisibility();
+          applyCalcVisibility();
+          loadCurrentRecord();
+          if (document.getElementById('reportView').style.display === 'flex') {
+            renderMonthlyReport(appState.selectedMonth);
+          }
+          alert('✓ बैकअप डेटा सफलतापूर्वक रीस्टोर हो गया है!');
+        }
+      } else {
+        alert('यह सही बैकअप फ़ाइल नहीं है। कृपया सही .json फ़ाइल चुनें।');
+      }
+    } catch (err) {
+      alert('फ़ाइल पढ़ने में त्रुटि हुई। कृपया सही बैकअप फ़ाइल चुनें।');
+    }
+    event.target.value = '';
+  };
+  reader.readAsText(file);
+}
+
+/* ==================== WHATSAPP ATTENDANCE SUMMARY ==================== */
+function shareSummaryWhatsApp() {
+  saveCurrentRecord();
+  const w = getCurrentWorker();
+  const compName = appState.company.name || 'Company';
+  const wName = (w && w.name) ? w.name : 'Worker';
+  const wCard = (w && w.card) ? w.card : '-';
+  const monthText = document.getElementById('dispMonth').innerText || appState.selectedMonth || '-';
+
+  const p = document.getElementById('tP').innerText;
+  const h = document.getElementById('tH').innerText;
+  const a = document.getElementById('tA').innerText;
+  const ot = document.getElementById('tT').innerText;
+  const eff = document.getElementById('tEff').innerText;
+  const gross = document.getElementById('tGross').innerText;
+  const upad = document.getElementById('tUpad').innerText;
+  const net = document.getElementById('tSalary').innerText;
+
+  const lines = [
+    `*${compName} — Attendance Summary*`,
+    `Worker: ${wName} (ID: ${wCard})`,
+    `Month: ${monthText}`,
+    `Present (P): ${p} | Half (½): ${h} | Absent (A): ${a}`,
+    `Effective Days: ${eff} | All Time: ${ot} hrs`,
+    `Gross Pay: ${gross} | उपादेयता (-): ${upad}`,
+    `*Net Salary: ${net}*`
+  ];
+  const msg = encodeURIComponent(lines.join('\n'));
+  window.open(`https://wa.me/?text=${msg}`, '_blank', 'noopener,noreferrer');
+}
+
+/* ==================== COMPANY & WATERMARK ==================== */
+function getLogoInitials(name) {
+  if (!name || !name.trim()) return 'LOGO';
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 1) {
+    return words[0].substring(0, 3).toUpperCase();
+  }
+  return words.slice(0, 3).map(w => w[0]).join('').toUpperCase();
+}
+
+function updateWatermark() {
+  const name = document.getElementById('companyName').innerText.trim();
+  document.getElementById('watermarkLogo').innerText = getLogoInitials(name);
+}
+
+function updateCompany() {
+  updateWatermark();
+  saveCompany();
+}
+
+function saveCompany() {
+  appState.company.name = document.getElementById('companyName').innerText.trim();
+  appState.company.addr = document.getElementById('companyAddr').innerText.trim();
+  appState.company.authSign = document.getElementById('authSign').innerText.trim();
+  appState.company.workerSignLabel = document.getElementById('workerSignLabel').innerText.trim() || 'Worker Signature';
+  appState.company.authSignLabel = document.getElementById('authSignLabel').innerText.trim() || 'Authorized Signature';
+  persistState();
+}
+
+function renderCompany() {
+  document.getElementById('companyName').innerText = appState.company.name || '';
+  document.getElementById('companyAddr').innerText = appState.company.addr || '';
+  document.getElementById('authSign').innerText = appState.company.authSign || '';
+  document.getElementById('workerSignLabel').innerText = appState.company.workerSignLabel || 'Worker Signature';
+  document.getElementById('authSignLabel').innerText = appState.company.authSignLabel || 'Authorized Signature';
+  updateWatermark();
+}
+
+/* ==================== WORKER MANAGEMENT ==================== */
+function renderWorkerDropdown() {
+  const sel = document.getElementById('workerSelect');
+  sel.innerHTML = '';
+  appState.workers.forEach((w, index) => {
+    const opt = document.createElement('option');
+    opt.value = w.id;
+    const displayName = w.name ? w.name : `Worker ${index + 1} (Blank)`;
+    const displayCard = w.card ? ` (ID: ${w.card})` : '';
+    opt.textContent = `${displayName}${displayCard}`;
+    if (w.id === appState.selectedWorkerId) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  updateQuickWorkerLabel();
+}
+
+function getCurrentWorker() {
+  return appState.workers.find(w => w.id === appState.selectedWorkerId) || appState.workers[0];
+}
+
+function getRecordKey(workerId = appState.selectedWorkerId, month = appState.selectedMonth) {
+  return `${workerId}_${month}`;
+}
+
+function addWorker() {
+  const name = prompt('वर्कर का नाम दर्ज करें (Worker Name):', '');
+  if (name === null) return;
+  const card = prompt('Card No. / ID दर्ज करें:', '');
+  if (card === null) return;
+  const address = prompt('वर्कर का पता दर्ज करें (Worker Address):', '');
+  if (address === null) return;
+
+  const newId = 'w_' + Date.now();
+  appState.workers.push({
+    id: newId,
+    name: name.trim(),
+    card: card.trim(),
+    address: address.trim()
+  });
+  appState.selectedWorkerId = newId;
+  renderWorkerDropdown();
+  loadCurrentRecord();
+  persistState();
+}
+
+function editWorker() {
+  const w = getCurrentWorker();
+  if (!w) return;
+  const name = prompt('वर्कर का नाम बदलें (Worker Name):', w.name || '');
+  if (name === null) return;
+  const card = prompt('Card No. / ID बदलें:', w.card || '');
+  if (card === null) return;
+  const address = prompt('वर्कर का पता बदलें (Worker Address):', w.address || '');
+  if (address === null) return;
+
+  w.name = name.trim();
+  w.card = card.trim();
+  w.address = address.trim();
+  renderWorkerDropdown();
+  updateHeaderInfo();
+  persistState();
+}
+
+function deleteWorker() {
+  if (appState.workers.length <= 1) {
+    alert('कम से कम एक वर्कर होना आवश्यक है। आप Edit बटन से विवरण बदल सकते हैं।');
+    return;
+  }
+  const w = getCurrentWorker();
+  if (confirm('क्या आप इस वर्कर का रिकॉर्ड हटाना चाहते हैं?')) {
+    appState.workers = appState.workers.filter(item => item.id !== w.id);
+    appState.selectedWorkerId = appState.workers[0].id;
+    renderWorkerDropdown();
+    loadCurrentRecord();
+    persistState();
+  }
+}
+
+function switchWorker() {
+  appState.selectedWorkerId = document.getElementById('workerSelect').value;
+  updateQuickWorkerLabel();
+  loadCurrentRecord();
+  persistState();
+}
+
+function switchMonth() {
+  appState.selectedMonth = document.getElementById('monthInput').value;
+  loadCurrentRecord();
+  persistState();
+}
+
+function updateHeaderInfo() {
+  updateQuickWorkerLabel();
+  const w = getCurrentWorker();
+  const nameEl = document.getElementById('dispName');
+  const cardEl = document.getElementById('dispCard');
+  const addrEl = document.getElementById('dispAddr');
+
+  nameEl.innerText = w && w.name ? w.name : '____________';
+  nameEl.title = w && w.name ? w.name : '';
+
+  cardEl.innerText = w && w.card ? w.card : '______';
+  cardEl.title = w && w.card ? w.card : '';
+
+  addrEl.innerText = w && w.address ? w.address : '____________';
+  addrEl.title = w && w.address ? w.address : '';
+
+  const m = appState.selectedMonth;
+  if (m) {
+    const dt = new Date(m + '-02');
+    document.getElementById('dispMonth').innerText = dt.toLocaleString('en-IN', { month: 'short', year: 'numeric' });
+  } else {
+    document.getElementById('dispMonth').innerText = '-';
+  }
+}
+
+/* ==================== ATTENDANCE TABLE & CALCULATIONS ==================== */
+function buildRows(daysInMonth) {
+  const tbody = document.getElementById('rows');
+  tbody.innerHTML = '';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${String(d).padStart(2, '0')}</td>
+      <td>
+        <select class="st" onchange="calc()">
+          <option value=""></option>
+          <option value="P">P</option>
+          <option value="A">A</option>
+          <option value="½">½</option>
+        </select>
+      </td>
+      <td><input class="num-input alltime" type="number" step="0.5" placeholder="-" oninput="calc()"></td>
+      <td><input class="num-input upad" type="number" step="1" placeholder="-" oninput="calc()"></td>
+      <td><input class="num-input sign-cell" type="text" oninput="saveCurrentRecord()"></td>
+    `;
+    tbody.appendChild(tr);
+  }
+}
+
+function loadCurrentRecord() {
+  document.getElementById('monthInput').value = appState.selectedMonth;
+  updateHeaderInfo();
+
+  let daysInMonth = 31;
+  if (appState.selectedMonth) {
+    const [year, month] = appState.selectedMonth.split('-').map(Number);
+    daysInMonth = new Date(year, month, 0).getDate();
+  }
+
+  buildRows(daysInMonth);
+
+  const key = getRecordKey();
+  const rec = appState.records[key] || { rate: '', otRate: '', workerSign: '', rows: [] };
+
+  document.getElementById('rateInput').value = rec.rate !== undefined ? rec.rate : '';
+  document.getElementById('otRateInput').value = rec.otRate !== undefined ? rec.otRate : '';
+  document.getElementById('workerSign').innerText = rec.workerSign || '';
+
+  const sts = document.querySelectorAll('.st');
+  const alltimes = document.querySelectorAll('.alltime');
+  const upads = document.querySelectorAll('.upad');
+  const signs = document.querySelectorAll('.sign-cell');
+
+  if (rec.rows && rec.rows.length > 0) {
+    rec.rows.forEach((r, idx) => {
+      if (sts[idx]) sts[idx].value = r.st || '';
+      if (alltimes[idx]) alltimes[idx].value = r.at || '';
+      if (upads[idx]) upads[idx].value = r.upad || '';
+      if (signs[idx]) signs[idx].value = r.sign || '';
+    });
+  }
+
+  calc(false);
+}
+
+function saveCurrentRecord() {
+  const key = getRecordKey();
+  const sts = Array.from(document.querySelectorAll('.st'));
+  const alltimes = Array.from(document.querySelectorAll('.alltime'));
+  const upads = Array.from(document.querySelectorAll('.upad'));
+  const signs = Array.from(document.querySelectorAll('.sign-cell'));
+
+  const rowsData = sts.map((s, idx) => ({
+    st: s.value,
+    at: alltimes[idx] ? alltimes[idx].value : '',
+    upad: upads[idx] ? upads[idx].value : '',
+    sign: signs[idx] ? signs[idx].value : ''
+  }));
+
+  appState.records[key] = {
+    rate: document.getElementById('rateInput').value,
+    otRate: document.getElementById('otRateInput').value,
+    workerSign: document.getElementById('workerSign').innerText.trim(),
+    rows: rowsData
+  };
+
+  persistState();
+}
+
+function calc(shouldSave = true) {
+  let p = 0, h = 0, a = 0, totalHours = 0, totalUpad = 0;
+
+  document.querySelectorAll('.st').forEach(s => {
+    if (s.value === 'P') p++;
+    else if (s.value === '½') h++;
+    else if (s.value === 'A') a++;
+
+    s.style.color = s.value === 'P' ? '#177a2e' : s.value === 'A' ? '#c00' : s.value === '½' ? '#8a6d00' : '#000';
+  });
+
+  document.querySelectorAll('.alltime').forEach(i => {
+    totalHours += Number(i.value || 0);
+  });
+
+  document.querySelectorAll('.upad').forEach(u => {
+    totalUpad += Number(u.value || 0);
+  });
+
+  const effDays = p + (h * 0.5);
+  const dayRate = Number(document.getElementById('rateInput').value || 0);
+  const customOtRate = document.getElementById('otRateInput').value;
+  const otRate = customOtRate !== '' ? Number(customOtRate) : (dayRate / 8);
+
+  const grossSalary = (effDays * dayRate) + (totalHours * otRate);
+  const netSalary = grossSalary - totalUpad;
+
+  document.getElementById('tP').innerText = p;
+  document.getElementById('tH').innerText = h;
+  document.getElementById('tA').innerText = a;
+  document.getElementById('tT').innerText = totalHours;
+  document.getElementById('tEff').innerText = effDays;
+  document.getElementById('tGross').innerText = '₹' + Math.round(grossSalary).toLocaleString('en-IN');
+  document.getElementById('tUpad').innerText = '₹' + Math.round(totalUpad).toLocaleString('en-IN');
+  document.getElementById('tSalary').innerText = '₹' + Math.round(netSalary).toLocaleString('en-IN');
+
+  if (shouldSave) {
+    saveCurrentRecord();
+  }
+}
+
+function resetCurrentMonth() {
+  if (confirm('क्या आप इस वर्कर के इस महीने का डेटा साफ़ करना चाहते हैं?')) {
+    document.querySelectorAll('.st, .alltime, .upad, .sign-cell').forEach(el => el.value = '');
+    document.getElementById('workerSign').innerText = '';
+    calc(true);
+  }
+}
+
+/* ==================== ALL WORKERS MONTHLY SALARY SHEET ==================== */
+function openMonthlyReport() {
+  saveCurrentRecord();
+  document.getElementById('individualView').style.display = 'none';
+  document.getElementById('reportView').style.display = 'flex';
+  document.getElementById('repMonthPicker').value = appState.selectedMonth;
+  document.getElementById('repAuthSign').innerText = appState.company.authSign || '';
+  renderMonthlyReport(appState.selectedMonth);
+}
+
+function closeMonthlyReport() {
+  document.getElementById('reportView').style.display = 'none';
+  document.getElementById('individualView').style.display = 'flex';
+  loadCurrentRecord();
+}
+
+function changeReportMonth() {
+  const m = document.getElementById('repMonthPicker').value;
+  if (m) {
+    appState.selectedMonth = m;
+    persistState();
+    renderMonthlyReport(m);
+  }
+}
+
+function renderMonthlyReport(monthStr) {
+  if (monthStr) {
+    const dt = new Date(monthStr + '-02');
+    document.getElementById('repMonthTitle').innerText = dt.toLocaleString('en-IN', { month: 'long', year: 'numeric' });
+  } else {
+    document.getElementById('repMonthTitle').innerText = '-';
+  }
+
+  const tbody = document.getElementById('reportRows');
+  const tfoot = document.getElementById('reportFooter');
+  tbody.innerHTML = '';
+
+  let sumP = 0, sumH = 0, sumA = 0, sumEff = 0, sumHours = 0, sumGross = 0, sumUpad = 0, sumNet = 0;
+
+  appState.workers.forEach((w, idx) => {
+    const key = getRecordKey(w.id, monthStr);
+    const rec = appState.records[key] || { rate: 0, otRate: '', rows: [] };
+
+    let p = 0, h = 0, a = 0, hours = 0, upad = 0;
+    if (Array.isArray(rec.rows)) {
+      rec.rows.forEach(r => {
+        if (r.st === 'P') p++;
+        else if (r.st === '½') h++;
+        else if (r.st === 'A') a++;
+        hours += Number(r.at || 0);
+        upad += Number(r.upad || 0);
+      });
+    }
+
+    const eff = p + (h * 0.5);
+    const rate = Number(rec.rate || 0);
+    const otRate = (rec.otRate !== '' && rec.otRate !== undefined) ? Number(rec.otRate) : (rate / 8);
+    const gross = Math.round((eff * rate) + (hours * otRate));
+    const net = Math.round(gross - upad);
+
+    sumP += p;
+    sumH += h;
+    sumA += a;
+    sumEff += eff;
+    sumHours += hours;
+    sumGross += gross;
+    sumUpad += upad;
+    sumNet += net;
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${idx + 1}</td>
+      <td class="text-left"></td>
+      <td></td>
+      <td>₹${rate}</td>
+      <td class="green"><b>${p}</b></td>
+      <td class="gold"><b>${h}</b></td>
+      <td class="red"><b>${a}</b></td>
+      <td><b>${eff}</b></td>
+      <td class="blue">${hours}</td>
+      <td>₹${gross.toLocaleString('en-IN')}</td>
+      <td class="red">₹${Math.round(upad).toLocaleString('en-IN')}</td>
+      <td class="purple"><b>₹${net.toLocaleString('en-IN')}</b></td>
+      <td style="font-family: Georgia, serif; font-style: italic;"></td>
+    `;
+    tr.cells[1].textContent = w.name || `Worker ${idx + 1}`;
+    tr.cells[2].textContent = w.card || '-';
+    tr.cells[12].textContent = rec.workerSign || '';
+    tbody.appendChild(tr);
+  });
+
+  tfoot.innerHTML = `
+    <tr>
+      <td colspan="4" style="text-align: right;">कुल योग (Grand Total):</td>
+      <td class="green">${sumP}</td>
+      <td class="gold">${sumH}</td>
+      <td class="red">${sumA}</td>
+      <td>${sumEff}</td>
+      <td class="blue">${sumHours}</td>
+      <td>₹${sumGross.toLocaleString('en-IN')}</td>
+      <td class="red">₹${Math.round(sumUpad).toLocaleString('en-IN')}</td>
+      <td class="purple">₹${sumNet.toLocaleString('en-IN')}</td>
+      <td>-</td>
+    </tr>
+  `;
+}
+
+// Initialize
+loadState();
+renderCompany();
+renderWorkerDropdown();
+applyHideSectionVisibility();
+applyCalcVisibility();
+loadCurrentRecord();
+ // Do not register a PWA service worker in Capacitor's localhost WebView.
+ if ('serviceWorker' in navigator && location.hostname !== 'localhost') {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch((err) => {
+        console.error('Service Worker registration failed:', err);
+      });
+    });
+ }
+</script>
+</body>
+</html>
